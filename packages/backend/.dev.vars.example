@@ -1,0 +1,14 @@
+# Auth0 Configuration
+AUTH0_DOMAIN=hono-oauth-jwt-vuln-poc.jp.auth0.com
+AUTH0_CLIENT_ID=NtLZxwwMbHqxm1zWayNAxb9xQ45PT9iT
+
+# Base URL of the backend API
+BASE_URL=https://hono-oidc-bff-pattern-example-backend.calloc134personal.workers.dev
+
+# Frontend origin for CORS and CSRF
+FRONT_ORIGIN=https://hono-oidc-bff-pattern-example-frontend.calloc134personal.workers.dev
+
+AUTH0_CLIENT_SECRET=your-client-secret
+# Session encryption key (32 bytes, base64 encoded)
+# Generate with: openssl rand -base64 32
+AUTH0_SESSION_ENCRYPTION_KEY=your-session-encryption-key
