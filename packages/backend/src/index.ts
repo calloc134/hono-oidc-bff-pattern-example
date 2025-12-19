@@ -1,7 +1,13 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { csrf } from "hono/csrf";
-import { auth, login, requiresAuth, type OIDCEnv } from "@auth0/auth0-hono";
+import {
+  auth,
+  login,
+  logout,
+  requiresAuth,
+  type OIDCEnv,
+} from "@auth0/auth0-hono";
 
 // 環境変数の型定義
 type Bindings = {
@@ -56,7 +62,7 @@ app.use("*", async (c, next) => {
       callback: "/auth/callback",
       logout: "/auth/logout",
     },
-    customRoutes: ["login"],
+    customRoutes: ["login", "logout"],
   });
   return authMiddleware(c, next);
 });
@@ -72,28 +78,21 @@ app.get("/api/me", requiresAuth(), async (c) => {
   return c.json({ user: session?.user });
 });
 
-const DEFAULT_RETURN_TO = "/";
+const DEFAULT_RETURN_TO_PATH = "/";
 const MAX_RETURN_TO_LEN = 2048; // 任意（Location ヘッダ肥大化対策）
 
-export function normalizeReturnTo(
+export function normalizeReturnToPath(
   raw: string | null,
   frontOrigin: string
 ): string {
-  // frontOrigin は信用する前提でも、一応 URL として妥当かチェックして origin を固定化
   let front: URL;
   try {
     front = new URL(frontOrigin);
   } catch {
-    // 設定ミス
     throw new Error("Invalid FRONT_ORIGIN");
   }
 
-  // http(s) 以外は許可しない（念のため）
-  if (front.protocol !== "https:" && front.protocol !== "http:") {
-    return new URL(DEFAULT_RETURN_TO, front.origin).toString();
-  }
-
-  const fallback = new URL(DEFAULT_RETURN_TO, front.origin).toString();
+  const fallback = DEFAULT_RETURN_TO_PATH;
 
   if (raw == null) return fallback;
 
@@ -101,33 +100,39 @@ export function normalizeReturnTo(
   if (s === "") return fallback;
   if (s.length > MAX_RETURN_TO_LEN) return fallback;
 
-  // 制御文字（CR/LF等）拒否：Locationヘッダ注入などを避ける
+  // 制御文字（CR/LF等）拒否：Locationヘッダ注入対策
   if (/[\u0000-\u001F\u007F]/.test(s)) return fallback;
 
-  // バックスラッシュは危険（`/\evil.com` が `//evil.com` 扱いになる系を潰す）
-  // さらに `%5c`（\ のエンコード）っぽいものも拒否しておく
+  // バックスラッシュ拒否（\\ や %5c 系）
   if (s.includes("\\") || /%5c/i.test(s)) return fallback;
 
-  // 「フロントドメインに対する絶対パス」だけ許可
-  // - `/foo` OK
-  // - `foo` NG（相対パス）
-  // - `//evil.com` NG（プロトコル相対 URL）
+  // （任意）絶対URL入力も許可するなら：同一originのみパス化
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      if (u.origin !== front.origin) return fallback;
+      return `${u.pathname}${u.search}${u.hash}`;
+    } catch {
+      return fallback;
+    }
+  }
+
+  // 「フロントに対する絶対パス」だけ許可
   if (!s.startsWith("/") || s.startsWith("//")) return fallback;
 
-  // front.origin をベースに結合して、最終的にフロント同一オリジンへ固定
-  const url = new URL(s, front.origin);
-  return url.toString();
+  // dot-segment 正規化（/a/../b など）も含めて正規化
+  const u = new URL(s, front.origin);
+  return `${u.pathname}${u.search}${u.hash}`;
 }
 
 const POST_LOGIN_PATH = "/auth/post-login";
 
 app.get("/auth/login", (c, next) => {
-  const frontOrigin = c.env.FRONT_ORIGIN;
+  const frontPath = normalizeReturnToPath(
+    c.req.query("return_to") || null,
+    c.env.FRONT_ORIGIN
+  );
 
-  const raw = c.req.query("return_to") ?? null;
-  const frontPath = normalizeReturnTo(raw, frontOrigin);
-
-  // ここが「二段階」の肝：同一オリジンの中間URLへ
   const internalReturnTo = `${POST_LOGIN_PATH}?return_to=${encodeURIComponent(
     frontPath
   )}`;
@@ -136,12 +141,40 @@ app.get("/auth/login", (c, next) => {
 });
 
 app.get(POST_LOGIN_PATH, requiresAuth(), (c) => {
-  const frontOrigin = c.env.FRONT_ORIGIN;
+  const frontPath = normalizeReturnToPath(
+    c.req.query("return_to") || null,
+    c.env.FRONT_ORIGIN
+  );
 
-  const raw = c.req.query("return_to") ?? "/";
-  const safePath = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  const finalUrl = new URL(frontPath, c.env.FRONT_ORIGIN).toString();
+  return c.redirect(finalUrl);
+});
 
-  const finalUrl = new URL(safePath, frontOrigin).toString();
+const POST_LOGOUT_PATH = "/auth/post-logout";
+
+// ここは「ログアウト操作」なので、本当は POST + CSRF が理想ですが、
+// まずはご要望通り login と同じ GET 実装例を示します。
+app.get("/auth/logout", (c, next) => {
+  const frontPath = normalizeReturnToPath(
+    c.req.query("return_to") || null,
+    c.env.FRONT_ORIGIN
+  );
+
+  const internalReturnTo = `${POST_LOGOUT_PATH}?return_to=${encodeURIComponent(
+    frontPath
+  )}`;
+
+  return logout({ redirectAfterLogout: internalReturnTo })(c, next);
+});
+
+// ログアウト後はセッションが消えるので requiresAuth() は付けない
+app.get(POST_LOGOUT_PATH, (c) => {
+  const frontPath = normalizeReturnToPath(
+    c.req.query("return_to") || null,
+    c.env.FRONT_ORIGIN
+  );
+
+  const finalUrl = new URL(frontPath, c.env.FRONT_ORIGIN).toString();
   return c.redirect(finalUrl);
 });
 
