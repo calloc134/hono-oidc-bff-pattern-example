@@ -19,6 +19,9 @@ type Bindings = {
   FRONT_ORIGIN: string;
 };
 
+const POST_LOGOUT_PATH = "/auth/post-logout";
+const POST_LOGIN_PATH = "/auth/post-login";
+
 const app = new Hono<OIDCEnv & { Bindings: Bindings }>();
 
 // CORSミドルウェア - Cookie を送受信したいので credentials を true にする
@@ -125,8 +128,6 @@ export function normalizeReturnToPath(
   return `${u.pathname}${u.search}${u.hash}`;
 }
 
-const POST_LOGIN_PATH = "/auth/post-login";
-
 app.get("/auth/login", (c, next) => {
   const frontPath = normalizeReturnToPath(
     c.req.query("return_to") || null,
@@ -149,8 +150,6 @@ app.get(POST_LOGIN_PATH, requiresAuth(), (c) => {
   const finalUrl = new URL(frontPath, c.env.FRONT_ORIGIN).toString();
   return c.redirect(finalUrl);
 });
-
-const POST_LOGOUT_PATH = "/auth/post-logout";
 
 // ここは「ログアウト操作」なので、本当は POST + CSRF が理想ですが、
 // まずはご要望通り login と同じ GET 実装例を示します。
