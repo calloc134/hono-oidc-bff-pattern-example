@@ -21,9 +21,7 @@ export const auth0Middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
       scope: "openid profile email",
     },
     routes: {
-      login: "/auth/login",
       callback: "/auth/callback",
-      logout: "/auth/logout",
     },
     customRoutes: ["login", "logout"],
   });
