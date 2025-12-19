@@ -154,11 +154,12 @@ const POST_LOGOUT_PATH = "/auth/post-logout";
 
 // ここは「ログアウト操作」なので、本当は POST + CSRF が理想ですが、
 // まずはご要望通り login と同じ GET 実装例を示します。
-app.get("/auth/logout", (c, next) => {
-  const frontPath = normalizeReturnToPath(
-    c.req.query("return_to") || null,
-    c.env.FRONT_ORIGIN
-  );
+app.post("/auth/logout", async (c, next) => {
+  const body = await c.req.parseBody();
+  const rawReturnTo =
+    typeof body["return_to"] === "string" ? body["return_to"] : null;
+
+  const frontPath = normalizeReturnToPath(rawReturnTo, c.env.FRONT_ORIGIN);
 
   const internalReturnTo = `${POST_LOGOUT_PATH}?return_to=${encodeURIComponent(
     frontPath

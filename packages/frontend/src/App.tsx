@@ -64,7 +64,7 @@ function App() {
           <p>
             <strong>ID:</strong> {user.sub}
           </p>
-          <button onClick={logout} className="logout-btn">
+          <button onClick={() => logout()} className="logout-btn">
             ログアウト
           </button>
         </div>

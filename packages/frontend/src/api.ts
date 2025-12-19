@@ -40,6 +40,19 @@ export function login(
 /**
  * ログアウトする
  */
-export function logout(): void {
-  window.location.assign(`${API_BASE}/auth/logout`);
+export function logout(
+  returnTo = window.location.pathname + window.location.search
+): void {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = `${API_BASE}/auth/logout`;
+
+  const input = document.createElement("input");
+  input.type = "hidden";
+  input.name = "return_to";
+  input.value = returnTo;
+
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
 }
