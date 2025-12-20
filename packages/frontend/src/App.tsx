@@ -26,7 +26,7 @@ function App() {
   const handleLogout = async () => {
     await logout();
     // logout がリダイレクトしない実装でも、UIを即座に未ログイン状態にできる
-    queryClient.removeQueries({ queryKey: ["me"], exact: true });
+    await queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
   };
 
   return (
