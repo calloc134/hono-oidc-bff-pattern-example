@@ -29,25 +29,7 @@ authRoutes.get("/post-login", requiresAuth(), (c) => {
 });
 
 authRoutes.post("/logout", async (c, next) => {
-  const body = await c.req.parseBody();
-  const rawReturnTo =
-    typeof body["return_to"] === "string" ? body["return_to"] : null;
+  await logout()(c, next);
 
-  const frontPath = normalizeReturnToPath(rawReturnTo, c.env.FRONT_ORIGIN);
-
-  const internalReturnTo = `/auth/post-logout?return_to=${encodeURIComponent(
-    frontPath
-  )}`;
-
-  return logout({ redirectAfterLogout: internalReturnTo })(c, next);
-});
-
-authRoutes.get("/post-logout", (c) => {
-  const frontPath = normalizeReturnToPath(
-    c.req.query("return_to") || null,
-    c.env.FRONT_ORIGIN
-  );
-
-  const finalUrl = new URL(frontPath, c.env.FRONT_ORIGIN).toString();
-  return c.redirect(finalUrl);
+  return c.json({ success: true });
 });

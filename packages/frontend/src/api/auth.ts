@@ -1,4 +1,4 @@
-import { API_BASE } from "./client";
+import { API_BASE, apiFetch } from "./client";
 
 /**
  * ログインページへリダイレクトする
@@ -15,19 +15,7 @@ export function login(
 /**
  * ログアウトする
  */
-export function logout(
-  returnTo = window.location.pathname + window.location.search
-): void {
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.action = new URL("/auth/logout", API_BASE).toString();
-
-  const input = document.createElement("input");
-  input.type = "hidden";
-  input.name = "return_to";
-  input.value = returnTo;
-
-  form.appendChild(input);
-  document.body.appendChild(form);
-  form.submit();
+export async function logout(): Promise<void> {
+  await apiFetch<{ success: boolean }>("/auth/logout", { method: "POST" });
+  return;
 }
