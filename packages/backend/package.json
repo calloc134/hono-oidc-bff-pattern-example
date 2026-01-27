@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@auth0/auth0-hono": "^1.2.6",
-    "hono": "^4.11.1"
+    "hono": "^4.11.7"
   },
   "devDependencies": {
     "@types/node": "^25.0.3",
